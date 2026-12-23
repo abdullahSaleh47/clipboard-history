@@ -1,0 +1,11 @@
+{
+  "uuid": "clipboard-history@abdullahSaleh47.github.io",
+  "name": "Clipboard History",
+  "description": "Windows-style (Win+V) clipboard history on Super+V: text and images, pinning, search, click to paste.\n\nThis extension reads the clipboard. History is kept in memory; only pinned items are written to disk, unencrypted. Nothing is sent over the network.",
+  "shell-version": [
+    "50"
+  ],
+  "settings-schema": "org.gnome.shell.extensions.clipboard-history-local",
+  "version-name": "1.0",
+  "url": "https://github.com/abdullahSaleh47/clipboard-history"
+}

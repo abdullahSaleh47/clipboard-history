@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.clipboard-history-local" path="/org/gnome/shell/extensions/clipboard-history-local/">
+    <key name="shortcut" type="as">
+      <default>['&lt;Super&gt;v']</default>
+      <summary>Shortcut that opens the history</summary>
+    </key>
+    <key name="max-items" type="i">
+      <range min="5" max="200"/>
+      <default>25</default>
+      <summary>How many unpinned items to keep</summary>
+    </key>
+    <key name="paste-on-select" type="b">
+      <default>true</default>
+      <summary>Paste into the focused window when an item is chosen</summary>
+    </key>
+    <key name="borrowed-accels" type="as">
+      <default>[]</default>
+      <summary>Internal: accelerators taken from the notification list, given back on disable</summary>
+    </key>
+  </schema>
+</schemalist>

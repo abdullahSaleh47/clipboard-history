@@ -1,0 +1,29 @@
+.clip-panel { border-radius: 12px; padding: 12px; spacing: 10px; box-shadow: 0 6px 24px rgba(0,0,0,0.35); }
+.clip-dark { background-color: #2b2b2b; color: #f5f5f5; border: 1px solid #454545; }
+.clip-light { background-color: #f3f3f3; color: #1b1b1b; border: 1px solid #cfcfcf; }
+.clip-header { spacing: 8px; }
+.clip-title { font-weight: bold; font-size: 11pt; padding-left: 4px; }
+.clip-clear { border-radius: 6px; padding: 5px 12px; font-size: 9.5pt; }
+.clip-dark .clip-clear { background-color: #3d3d3d; color: #f5f5f5; }
+.clip-dark .clip-clear:hover { background-color: #4a4a4a; }
+.clip-light .clip-clear { background-color: #ffffff; color: #1b1b1b; }
+.clip-light .clip-clear:hover { background-color: #e6e6e6; }
+.clip-search { border-radius: 6px; padding: 7px 10px; }
+.clip-dark .clip-search { background-color: #1f1f1f; color: #f5f5f5; }
+.clip-light .clip-search { background-color: #ffffff; color: #1b1b1b; }
+.clip-list { spacing: 6px; }
+.clip-item { border-radius: 8px; padding: 10px; spacing: 8px; min-height: 58px; border: 2px solid transparent; }
+.clip-dark .clip-item { background-color: #383838; }
+.clip-light .clip-item { background-color: #ffffff; }
+.clip-dark .clip-selected { background-color: #434343; border-color: #e95420; }
+.clip-light .clip-selected { background-color: #fafafa; border-color: #e95420; }
+.clip-text { font-size: 10.5pt; max-height: 62px; }
+.clip-button { border-radius: 6px; padding: 6px; background-color: transparent; }
+.clip-dark .clip-button { color: #bdbdbd; }
+.clip-light .clip-button { color: #5c5c5c; }
+.clip-dark .clip-button:hover { background-color: #565656; }
+.clip-light .clip-button:hover { background-color: #e2e2e2; }
+.clip-dark .clip-pinned, .clip-light .clip-pinned { color: #e95420; }
+.clip-empty { padding: 60px 20px; text-align: center; }
+.clip-dark .clip-search StLabel.hint-text { color: #a0a0a0; }
+.clip-light .clip-search StLabel.hint-text { color: #707070; }
