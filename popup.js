@@ -2,6 +2,7 @@
 import Clutter from 'gi://Clutter';
 import GLib from 'gi://GLib';
 import Pango from 'gi://Pango';
+import Shell from 'gi://Shell';
 import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -11,7 +12,6 @@ import {thumbnail} from './thumbnail.js';
 const WIDTH = 360;
 const HEIGHT = 460;
 const MARGIN = 12;
-const XKB_KEY_V = 55; // the physical V key, on any layout
 
 export class Popup {
     constructor(history, onChosen, onClosed) {
@@ -91,10 +91,10 @@ export class Popup {
 
         Main.layoutManager.uiGroup.add_child(this._overlay);
         this._place(MARGIN * scale);
-        this.refresh();
 
-        this._grab = Main.pushModal(this._overlay);
+        this._grab = Main.pushModal(this._overlay, {actionMode: Shell.ActionMode.POPUP});
         this._entry.grab_key_focus();
+        this.refresh();
     }
 
     _place(margin) {
@@ -108,6 +108,8 @@ export class Popup {
     }
 
     refresh() {
+        if (!this._grab)
+            return;
         this._list.destroy_all_children();
         this._rows = this._history.search(this._entry.text).map((item, i) => this._row(item, i));
         this._rows.forEach(r => this._list.add_child(r.actor));
@@ -214,17 +216,11 @@ export class Popup {
         if (event.type() !== Clutter.EventType.KEY_PRESS)
             return Clutter.EVENT_PROPAGATE;
 
-        // The V of Super+V may still be held down: don't type it into the search.
-        // Pressing the shortcut again closes the panel.
+        // The shortcut may still be held down: don't type it into the search.
         const repeated = (event.get_flags() & Clutter.EventFlags.FLAG_REPEATED) !== 0;
         if (repeated && !this._typed)
             return Clutter.EVENT_STOP;
         this._typed = true;
-        if (event.get_state() & (Clutter.ModifierType.SUPER_MASK | Clutter.ModifierType.MOD4_MASK)) {
-            if (event.get_key_code() === XKB_KEY_V)
-                this.close();
-            return Clutter.EVENT_STOP;
-        }
 
         const row = this._rows[this._selected];
         switch (event.get_key_symbol()) {
@@ -259,20 +255,36 @@ export class Popup {
     }
 
     close() {
-        if (!this._overlay)
+        if (!this._grab)
             return;
-        if (this._scrollId)
-            GLib.source_remove(this._scrollId);
-        Main.popModal(this._grab);
-        const overlay = this._overlay;
-        this._overlay = null;
-        this._rows = [];
-        overlay.hide();
+        this._release();
+        this._overlay.hide();
         // May run inside one of the overlay's own signal handlers.
-        GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
-            overlay.destroy();
+        this._destroyId = GLib.idle_add(GLib.PRIORITY_DEFAULT, () => {
+            this._destroyId = 0;
+            this.destroy();
             return GLib.SOURCE_REMOVE;
         });
-        this._onClosed();
+    }
+
+    destroy() {
+        this._release();
+        if (this._destroyId)
+            GLib.source_remove(this._destroyId);
+        this._destroyId = 0;
+        this._overlay?.destroy();
+        this._overlay = null;
+        this._onClosed?.();
+        this._onClosed = null;
+    }
+
+    _release() {
+        if (this._scrollId)
+            GLib.source_remove(this._scrollId);
+        this._scrollId = 0;
+        if (this._grab)
+            Main.popModal(this._grab);
+        this._grab = null;
+        this._rows = [];
     }
 }

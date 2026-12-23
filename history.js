@@ -9,17 +9,37 @@ const IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/bmp', 'image/webp'];
 // Password managers set this so clipboard tools skip the content.
 const SECRET_TYPE = 'x-kde-passwordManagerHint';
 
-// Items live at module level: the shell disables extensions while the screen is
-// locked, and the history should survive that. Unpinned items are never written
-// to disk, so they are gone after logging out, as on Windows.
-let items = [];
-let loaded = false;
-
-const dir = GLib.build_filenamev([GLib.get_user_data_dir(), 'clipboard-history-local']);
-const file = GLib.build_filenamev([dir, 'pinned.json']);
+const MAX_SESSION = 32 * 1024 * 1024;
 
 function hash(text) {
     return GLib.compute_checksum_for_string(GLib.ChecksumType.SHA256, text, -1);
+}
+
+function toJson(item) {
+    return item.text !== undefined
+        ? {text: item.text, pinned: item.pinned}
+        : {mime: item.mime, data: GLib.base64_encode(item.bytes.toArray()), pinned: item.pinned};
+}
+
+function readJson(path) {
+    try {
+        const [, data] = GLib.file_get_contents(path);
+        return JSON.parse(new TextDecoder().decode(data));
+    } catch (e) {
+        if (!e.matches?.(GLib.FileError, GLib.FileError.NOENT))
+            console.error(`clipboard-history: cannot read ${path}: ${e}`);
+        return null;
+    }
+}
+
+function writeJson(path, value) {
+    try {
+        GLib.mkdir_with_parents(GLib.path_get_dirname(path), 0o700);
+        GLib.file_set_contents_full(path, new TextEncoder().encode(JSON.stringify(value)),
+            GLib.FileSetContentsFlags.CONSISTENT, 0o600);
+    } catch (e) {
+        console.error(`clipboard-history: cannot save ${path}: ${e}`);
+    }
 }
 
 export class History {
@@ -28,6 +48,13 @@ export class History {
         this._onChanged = onChanged;
         this._clipboard = St.Clipboard.get_default();
         this._serial = 0;
+        this._items = [];
+        this._pinnedFile = GLib.build_filenamev(
+            [GLib.get_user_data_dir(), 'clipboard-history-local', 'pinned.json']);
+        // The shell disables extensions when the screen locks. The history waits
+        // here meanwhile: this folder is in memory and is emptied on logout.
+        this._sessionFile = GLib.build_filenamev(
+            [GLib.get_user_runtime_dir(), 'clipboard-history-local', 'session.json']);
         this._load();
 
         this._selection = global.display.get_selection();
@@ -41,19 +68,22 @@ export class History {
     destroy() {
         this._selection.disconnect(this._ownerId);
         this._destroyed = true;
+        this._saveSession();
+        this._items = [];
         this._onChanged = null;
+        this._settings = null;
     }
 
     search(query) {
         const q = query.trim().toLowerCase();
         const found = q
-            ? items.filter(i => i.text !== undefined && i.text.toLowerCase().includes(q))
-            : items;
+            ? this._items.filter(i => i.text !== undefined && i.text.toLowerCase().includes(q))
+            : this._items;
         return [...found.filter(i => i.pinned), ...found.filter(i => !i.pinned)];
     }
 
     remove(item) {
-        items = items.filter(i => i !== item);
+        this._items = this._items.filter(i => i !== item);
         this._changed(item.pinned);
     }
 
@@ -63,7 +93,7 @@ export class History {
     }
 
     clearUnpinned() {
-        items = items.filter(i => i.pinned);
+        this._items = this._items.filter(i => i.pinned);
         this._changed(false);
     }
 
@@ -84,7 +114,7 @@ export class History {
                 if (this._destroyed || !text)
                     return;
                 this._secretHash = hash(text);
-                items = items.filter(i => i.pinned || i.text !== text);
+                this._items = this._items.filter(i => i.pinned || i.text !== text);
                 this._changed(false);
             });
             return;
@@ -117,54 +147,51 @@ export class History {
     // Between two copies the shell briefly offers the older text again, and that
     // read can finish last. It must not move the older item back to the top.
     _addRead(serial, item) {
-        if (serial === this._serial || !items.some(i => i.key === item.key))
+        if (serial === this._serial || !this._items.some(i => i.key === item.key))
             this._add(item);
     }
 
     _add(item) {
-        const old = items.find(i => i.key === item.key);
+        const old = this._items.find(i => i.key === item.key);
         item.pinned = old?.pinned ?? false;
-        items = [item, ...items.filter(i => i !== old)];
+        this._items = [item, ...this._items.filter(i => i !== old)];
 
         let room = this._settings.get_int('max-items');
-        items = items.filter(i => i.pinned || room-- > 0);
+        this._items = this._items.filter(i => i.pinned || room-- > 0);
         this._changed(false);
     }
 
     _changed(save) {
         if (save)
-            this._save();
+            this._savePinned();
         this._onChanged?.();
     }
 
     _load() {
-        if (loaded)
-            return;
-        loaded = true;
-        try {
-            const [, data] = GLib.file_get_contents(file);
-            items = JSON.parse(new TextDecoder().decode(data)).map(i => {
-                const item = i.text !== undefined
-                    ? {key: `t:${i.text}`, text: i.text}
-                    : this._imageItem(i.mime, new GLib.Bytes(GLib.base64_decode(i.data)));
-                return {...item, pinned: true};
-            });
-        } catch (e) {
-            if (!e.matches?.(GLib.FileError, GLib.FileError.NOENT))
-                console.error(`clipboard-history: cannot read ${file}: ${e}`);
-        }
+        const session = readJson(this._sessionFile);
+        const saved = session?.items ??
+            readJson(this._pinnedFile)?.map(i => ({...i, pinned: true})) ?? [];
+        this._secretHash = session?.secretHash;
+        this._items = saved.map(({text, mime, data, pinned}) => {
+            const item = text !== undefined
+                ? {key: `t:${text}`, text}
+                : this._imageItem(mime, new GLib.Bytes(GLib.base64_decode(data)));
+            return {...item, pinned};
+        });
+        if (session)
+            GLib.unlink(this._sessionFile);
     }
 
-    _save() {
-        const data = items.filter(i => i.pinned).map(i => i.text !== undefined
-            ? {text: i.text}
-            : {mime: i.mime, data: GLib.base64_encode(i.bytes.toArray())});
-        try {
-            GLib.mkdir_with_parents(dir, 0o700);
-            GLib.file_set_contents_full(file, new TextEncoder().encode(JSON.stringify(data)),
-                GLib.FileSetContentsFlags.CONSISTENT, 0o600);
-        } catch (e) {
-            console.error(`clipboard-history: cannot save ${file}: ${e}`);
-        }
+    _savePinned() {
+        writeJson(this._pinnedFile, this._items.filter(i => i.pinned).map(toJson));
+    }
+
+    _saveSession() {
+        let room = MAX_SESSION;
+        const kept = this._items.filter(i => {
+            room -= i.pinned ? 0 : i.text?.length ?? i.bytes.get_size();
+            return i.pinned || room >= 0;
+        });
+        writeJson(this._sessionFile, {items: kept.map(toJson), secretHash: this._secretHash});
     }
 }

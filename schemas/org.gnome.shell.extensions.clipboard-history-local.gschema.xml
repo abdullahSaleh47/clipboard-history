@@ -2,7 +2,7 @@
 <schemalist>
   <schema id="org.gnome.shell.extensions.clipboard-history-local" path="/org/gnome/shell/extensions/clipboard-history-local/">
     <key name="shortcut" type="as">
-      <default>['&lt;Super&gt;v']</default>
+      <default>[]</default>
       <summary>Shortcut that opens the history</summary>
     </key>
     <key name="max-items" type="i">
@@ -13,6 +13,10 @@
     <key name="paste-on-select" type="b">
       <default>true</default>
       <summary>Paste into the focused window when an item is chosen</summary>
+    </key>
+    <key name="hint-shown" type="b">
+      <default>false</default>
+      <summary>Internal: the user was told where to set the shortcut</summary>
     </key>
     <key name="borrowed-accels" type="as">
       <default>[]</default>

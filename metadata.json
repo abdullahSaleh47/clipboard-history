@@ -1,11 +1,11 @@
 {
   "uuid": "clipboard-history@abdullahSaleh47.github.io",
-  "name": "Clipboard History",
-  "description": "Windows-style (Win+V) clipboard history on Super+V: text and images, pinning, search, click to paste.\n\nThis extension reads the clipboard. History is kept in memory; only pinned items are written to disk, unencrypted. Nothing is sent over the network.",
+  "name": "Clipboard Flyout",
+  "description": "Clipboard history in a small panel at the pointer, like Win+V on Windows. Keeps text and images; search, pin, and click an item to paste it.\n\nThere is no default shortcut: choose one in the settings.\n\nThis extension reads and writes the clipboard, and sends the paste shortcut to the focused window when you pick an item. Unpinned items are gone when you log out. Pinned items are saved unencrypted in your home folder. Nothing is shared over the network.",
   "shell-version": [
     "50"
   ],
   "settings-schema": "org.gnome.shell.extensions.clipboard-history-local",
-  "version-name": "1.0",
+  "version-name": "1.1",
   "url": "https://github.com/abdullahSaleh47/clipboard-history"
 }

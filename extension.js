@@ -23,6 +23,10 @@ export default class ClipboardHistoryExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._takeShortcut();
+        this._shortcutId = this._settings.connect('changed::shortcut', () => {
+            this._returnShortcut();
+            this._takeShortcut();
+        });
         this._history = new History(this._settings, () => this._popup?.refresh());
 
         const seat = global.stage.context.get_backend().get_default_seat();
@@ -30,12 +34,17 @@ export default class ClipboardHistoryExtension extends Extension {
 
         Main.wm.addKeybinding('shortcut', this._settings,
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL, () => this._open());
+            Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP, () => this._toggle());
+
+        this._showHint();
     }
 
     disable() {
         Main.wm.removeKeybinding('shortcut');
-        this._popup?.close();
+        this._popup?.destroy();
+        this._popup = null;
+        this._settings.disconnect(this._shortcutId);
+        this._shortcutId = 0;
         if (this._pasteId)
             GLib.source_remove(this._pasteId);
         this._pasteId = 0;
@@ -46,8 +55,24 @@ export default class ClipboardHistoryExtension extends Extension {
         this._settings = null;
     }
 
-    _open() {
-        this._popup ??= new Popup(this._history,
+    // There is no default shortcut, so say once where to set it.
+    _showHint() {
+        if (this._settings.get_boolean('hint-shown') ||
+            this._settings.get_strv('shortcut').length > 0)
+            return;
+        this._settings.set_boolean('hint-shown', true);
+        Main.notify(this.metadata.name, 'Choose a shortcut in the extension settings to open it.');
+    }
+
+    _toggle() {
+        if (this._popup) {
+            this._popup.close();
+            return;
+        }
+        // Another menu is open.
+        if (Main.actionMode !== Shell.ActionMode.NORMAL)
+            return;
+        this._popup = new Popup(this._history,
             item => this._use(item),
             () => (this._popup = null));
     }
@@ -81,8 +106,8 @@ export default class ClipboardHistoryExtension extends Extension {
             this._keyboard.notify_key(time++, key, Clutter.KeyState.RELEASED);
     }
 
-    // GNOME opens the notification list with both Super+V and Super+M. Take over
-    // ours while enabled and give it back on disable; Super+M keeps working.
+    // GNOME opens the notification list with both Super+V and Super+M. If the user
+    // picks one of them, take it over and give it back on change or disable.
     _takeShortcut() {
         const shell = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
         const ours = this._settings.get_strv('shortcut');
