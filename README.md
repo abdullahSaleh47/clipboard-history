@@ -27,11 +27,11 @@ GNOME Shell 50. Tested on Ubuntu 26.04 with Wayland.
 
 ## Install
 
+Download the latest release and install it:
+
 ```bash
-git clone https://github.com/abdullahSaleh47/clipboard-history.git
-cd clipboard-history
-./build.sh
-gnome-extensions install --force clipboard-history@abdullahSaleh47.github.io.shell-extension.zip
+wget -O clipboard-history.zip https://github.com/abdullahSaleh47/clipboard-history/releases/latest/download/clipboard-history.zip
+gnome-extensions install --force clipboard-history.zip
 ```
 
 Log out and back in, then enable it:
@@ -39,6 +39,17 @@ Log out and back in, then enable it:
 ```bash
 gnome-extensions enable clipboard-history@abdullahSaleh47.github.io
 ```
+
+### Build from source
+
+```bash
+git clone https://github.com/abdullahSaleh47/clipboard-history.git
+cd clipboard-history
+./build.sh
+gnome-extensions install --force clipboard-history@abdullahSaleh47.github.io.shell-extension.zip
+```
+
+Then log out and enable it as above.
 
 ## Good to know
 
