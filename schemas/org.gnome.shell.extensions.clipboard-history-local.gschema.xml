@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <schemalist>
   <schema id="org.gnome.shell.extensions.clipboard-history-local" path="/org/gnome/shell/extensions/clipboard-history-local/">
-    <key name="shortcut" type="as">
+    <key name="toggle-clipboard-flyout" type="as">
       <default>[]</default>
       <summary>Shortcut that opens the history</summary>
     </key>

@@ -23,7 +23,7 @@ export default class ClipboardHistoryExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._takeShortcut();
-        this._shortcutId = this._settings.connect('changed::shortcut', () => {
+        this._shortcutId = this._settings.connect('changed::toggle-clipboard-flyout', () => {
             this._returnShortcut();
             this._takeShortcut();
         });
@@ -32,7 +32,8 @@ export default class ClipboardHistoryExtension extends Extension {
         const seat = global.stage.context.get_backend().get_default_seat();
         this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
-        Main.wm.addKeybinding('shortcut', this._settings,
+        // Key names are shared by all extensions, and Ubuntu Dock owns 'shortcut'.
+        Main.wm.addKeybinding('toggle-clipboard-flyout', this._settings,
             Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
             Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP, () => this._toggle());
 
@@ -40,7 +41,7 @@ export default class ClipboardHistoryExtension extends Extension {
     }
 
     disable() {
-        Main.wm.removeKeybinding('shortcut');
+        Main.wm.removeKeybinding('toggle-clipboard-flyout');
         this._popup?.destroy();
         this._popup = null;
         this._settings.disconnect(this._shortcutId);
@@ -58,7 +59,7 @@ export default class ClipboardHistoryExtension extends Extension {
     // There is no default shortcut, so say once where to set it.
     _showHint() {
         if (this._settings.get_boolean('hint-shown') ||
-            this._settings.get_strv('shortcut').length > 0)
+            this._settings.get_strv('toggle-clipboard-flyout').length > 0)
             return;
         this._settings.set_boolean('hint-shown', true);
         Main.notify(this.metadata.name, 'Choose a shortcut in the extension settings to open it.');
@@ -110,7 +111,7 @@ export default class ClipboardHistoryExtension extends Extension {
     // picks one of them, take it over and give it back on change or disable.
     _takeShortcut() {
         const shell = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
-        const ours = this._settings.get_strv('shortcut');
+        const ours = this._settings.get_strv('toggle-clipboard-flyout');
         const theirs = shell.get_strv('toggle-message-tray');
         const shared = theirs.filter(a => ours.includes(a));
         if (shared.length === 0)

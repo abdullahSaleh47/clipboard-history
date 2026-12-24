@@ -35,17 +35,17 @@ export default class ClipboardPreferences extends ExtensionPreferences {
             subtitle: 'The notification list stays on Super+M',
         });
         const use = new Gtk.Button({label: 'Use', valign: Gtk.Align.CENTER});
-        use.connect('clicked', () => settings.set_strv('shortcut', [SUPER_V]));
+        use.connect('clicked', () => settings.set_strv('toggle-clipboard-flyout', [SUPER_V]));
         superV.add_suffix(use);
         superV.activatable_widget = use;
         shortcuts.add(superV);
 
         const update = () => {
-            const [accel = ''] = settings.get_strv('shortcut');
+            const [accel = ''] = settings.get_strv('toggle-clipboard-flyout');
             label.accelerator = accel;
             use.sensitive = accel !== SUPER_V;
         };
-        const updateId = settings.connect('changed::shortcut', update);
+        const updateId = settings.connect('changed::toggle-clipboard-flyout', update);
         window.connect('close-request', () => {
             settings.disconnect(updateId);
             return false;
@@ -84,11 +84,11 @@ export default class ClipboardPreferences extends ExtensionPreferences {
             if (mask === 0 && keyval === Gdk.KEY_Escape) {
                 dialog.close();
             } else if (mask === 0 && keyval === Gdk.KEY_BackSpace) {
-                settings.set_strv('shortcut', []);
+                settings.set_strv('toggle-clipboard-flyout', []);
                 dialog.close();
             } else if ((mask & ~Gdk.ModifierType.SHIFT_MASK) !== 0 &&
                 Gtk.accelerator_valid(keyval, mask)) {
-                settings.set_strv('shortcut',
+                settings.set_strv('toggle-clipboard-flyout',
                     [Gtk.accelerator_name_with_keycode(null, keyval, keycode, mask)]);
                 dialog.close();
             }
