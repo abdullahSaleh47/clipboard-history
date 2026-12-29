@@ -7,6 +7,7 @@ import St from 'gi://St';
 
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
+import {searchSnippets} from './snippets.js';
 import {thumbnail} from './thumbnail.js';
 
 const WIDTH = 360;
@@ -14,10 +15,12 @@ const HEIGHT = 460;
 const MARGIN = 12;
 
 export class Popup {
-    constructor(history, onChosen, onClosed) {
+    constructor(history, snippets, tab, {onChosen, onClosed, onEditSnippets}) {
         this._history = history;
+        this._snippets = snippets;
         this._onChosen = onChosen;
         this._onClosed = onClosed;
+        this._onEditSnippets = onEditSnippets;
         this._rows = [];
         this._selected = 0;
 
@@ -51,15 +54,24 @@ export class Popup {
         this._overlay.add_child(this._panel);
 
         const header = new St.BoxLayout({style_class: 'clip-header'});
-        header.add_child(new St.Label({
-            text: 'Clipboard',
-            style_class: 'clip-title',
-            x_expand: true,
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        const clear = new St.Button({label: 'Clear all', style_class: 'clip-clear'});
-        clear.connect('clicked', () => this._history.clearUnpinned());
-        header.add_child(clear);
+        this._tabs = {};
+        for (const [name, label] of [['clipboard', 'Clipboard'], ['snippets', 'Snippets']]) {
+            const button = new St.Button({label, style_class: 'clip-tab'});
+            button.connect('clicked', () => this.showTab(name));
+            header.add_child(button);
+            this._tabs[name] = button;
+        }
+        header.add_child(new St.Widget({x_expand: true}));
+        this._action = new St.Button({style_class: 'clip-clear'});
+        this._action.connect('clicked', () => {
+            if (this.tab === 'clipboard') {
+                this._history.clearUnpinned();
+            } else {
+                this.close();
+                this._onEditSnippets();
+            }
+        });
+        header.add_child(this._action);
         this._panel.add_child(header);
 
         this._entry = new St.Entry({
@@ -94,6 +106,19 @@ export class Popup {
 
         this._grab = Main.pushModal(this._overlay, {actionMode: Shell.ActionMode.POPUP});
         this._entry.grab_key_focus();
+        this.showTab(tab);
+    }
+
+    showTab(tab) {
+        this.tab = tab;
+        for (const [name, button] of Object.entries(this._tabs)) {
+            if (name === tab)
+                button.add_style_class_name('clip-tab-active');
+            else
+                button.remove_style_class_name('clip-tab-active');
+        }
+        this._action.label = tab === 'clipboard' ? 'Clear all' : 'Edit…';
+        this._selected = 0;
         this.refresh();
     }
 
@@ -111,12 +136,18 @@ export class Popup {
         if (!this._grab)
             return;
         this._list.destroy_all_children();
-        this._rows = this._history.search(this._entry.text).map((item, i) => this._row(item, i));
+        const items = this.tab === 'clipboard'
+            ? this._history.search(this._entry.text)
+            : searchSnippets(this._snippets, this._entry.text);
+        this._rows = items.map((item, i) => this._row(item, i));
         this._rows.forEach(r => this._list.add_child(r.actor));
 
         if (this._rows.length === 0) {
+            const empty = this.tab === 'clipboard'
+                ? 'Nothing here yet.\nCopy something and it will show up.'
+                : 'No snippets yet.\nPress Edit to add one.';
             this._list.add_child(new St.Label({
-                text: this._entry.text ? 'No results' : 'Nothing here yet.\nCopy something and it will show up.',
+                text: this._entry.text ? 'No results' : empty,
                 style_class: 'clip-empty',
                 x_align: Clutter.ActorAlign.CENTER,
             }));
@@ -148,7 +179,18 @@ export class Popup {
                 line_wrap_mode: Pango.WrapMode.WORD_CHAR,
                 ellipsize: Pango.EllipsizeMode.END,
             });
-            actor.add_child(label);
+            if (item.name) {
+                const box = new St.BoxLayout({
+                    orientation: Clutter.Orientation.VERTICAL,
+                    x_expand: true,
+                    y_align: Clutter.ActorAlign.CENTER,
+                });
+                box.add_child(new St.Label({text: item.name, style_class: 'clip-name'}));
+                box.add_child(label);
+                actor.add_child(box);
+            } else {
+                actor.add_child(label);
+            }
         } else {
             const image = thumbnail(item);
             // The scroll view gives rows their minimum height only.
@@ -177,9 +219,12 @@ export class Popup {
             b.connect('clicked', action);
             buttons.add_child(b);
         };
-        button('user-trash-symbolic', '', 'Delete', () => this._history.remove(item));
-        button('view-pin-symbolic', item.pinned ? 'clip-pinned' : '',
-            item.pinned ? 'Unpin' : 'Pin', () => this._history.togglePin(item));
+        // Snippets are changed in the settings only.
+        if (this.tab === 'clipboard') {
+            button('user-trash-symbolic', '', 'Delete', () => this._history.remove(item));
+            button('view-pin-symbolic', item.pinned ? 'clip-pinned' : '',
+                item.pinned ? 'Unpin' : 'Pin', () => this._history.togglePin(item));
+        }
         actor.add_child(buttons);
 
         return {actor, item};
@@ -227,6 +272,10 @@ export class Popup {
         case Clutter.KEY_Escape:
             this.close();
             return Clutter.EVENT_STOP;
+        case Clutter.KEY_Tab:
+        case Clutter.KEY_ISO_Left_Tab:
+            this.showTab(this.tab === 'clipboard' ? 'snippets' : 'clipboard');
+            return Clutter.EVENT_STOP;
         case Clutter.KEY_Down:
             this._select(Math.min(this._selected + 1, this._rows.length - 1));
             return Clutter.EVENT_STOP;
@@ -242,7 +291,7 @@ export class Popup {
             // While searching, Delete edits the search text.
             if (this._entry.text)
                 return Clutter.EVENT_PROPAGATE;
-            if (row)
+            if (row && this.tab === 'clipboard')
                 this._history.remove(row.item);
             return Clutter.EVENT_STOP;
         }

@@ -1,11 +1,11 @@
 {
   "uuid": "clipboard-history@abdullahSaleh47.github.io",
   "name": "Clipboard Flyout",
-  "description": "Clipboard history in a small panel at the pointer, like Win+V on Windows. Keeps text and images; search, pin, and click an item to paste it.\n\nThere is no default shortcut: choose one in the settings.\n\nThis extension reads and writes the clipboard, and sends the paste shortcut to the focused window when you pick an item. Unpinned items are gone when you log out. Pinned items are saved unencrypted in your home folder. Nothing is shared over the network.",
+  "description": "Clipboard history in a small panel at the pointer, like Win+V on Windows. Keeps text and images; search, pin, and click an item to paste it. A second tab holds snippets: texts you write once in the settings and paste whenever you need them.\n\nThere is no default shortcut: choose one in the settings.\n\nThis extension reads and writes the clipboard, and sends the paste shortcut to the focused window when you pick an item. Unpinned items are gone when you log out. Pinned items and snippets are saved unencrypted in your home folder. Nothing is shared over the network.",
   "shell-version": [
     "50"
   ],
   "settings-schema": "org.gnome.shell.extensions.clipboard-history-local",
-  "version-name": "1.2",
+  "version-name": "1.3",
   "url": "https://github.com/abdullahSaleh47/clipboard-history"
 }

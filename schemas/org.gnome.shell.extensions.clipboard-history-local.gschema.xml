@@ -5,6 +5,14 @@
       <default>[]</default>
       <summary>Shortcut that opens the history</summary>
     </key>
+    <key name="toggle-clipboard-snippets" type="as">
+      <default>[]</default>
+      <summary>Shortcut that opens the snippets</summary>
+    </key>
+    <key name="snippets" type="a(ss)">
+      <default>[]</default>
+      <summary>Saved snippets: name (may be empty) and text</summary>
+    </key>
     <key name="max-items" type="i">
       <range min="5" max="200"/>
       <default>25</default>

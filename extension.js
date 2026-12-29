@@ -10,11 +10,19 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 import {History} from './history.js';
 import {Popup} from './popup.js';
+import {readSnippets} from './snippets.js';
 
 // evdev key codes: physical keys, so pasting also works on the Arabic layout.
 const KEY_LEFTCTRL = 29;
 const KEY_LEFTSHIFT = 42;
 const KEY_V = 47;
+
+// Each shortcut and the tab it opens. Key names are shared by all extensions,
+// and Ubuntu Dock owns 'shortcut'.
+const SHORTCUTS = {
+    'toggle-clipboard-flyout': 'clipboard',
+    'toggle-clipboard-snippets': 'snippets',
+};
 
 // Terminals paste with Ctrl+Shift+V.
 const TERMINAL = /ptyxis|terminal|console|kgx|konsole|tilix|terminator|alacritty|kitty|ghostty|wezterm|foot|xterm/i;
@@ -23,29 +31,32 @@ export default class ClipboardHistoryExtension extends Extension {
     enable() {
         this._settings = this.getSettings();
         this._takeShortcut();
-        this._shortcutId = this._settings.connect('changed::toggle-clipboard-flyout', () => {
-            this._returnShortcut();
-            this._takeShortcut();
-        });
+        this._shortcutIds = Object.keys(SHORTCUTS).map(key =>
+            this._settings.connect(`changed::${key}`, () => {
+                this._returnShortcut();
+                this._takeShortcut();
+            }));
         this._history = new History(this._settings, () => this._popup?.refresh());
 
         const seat = global.stage.context.get_backend().get_default_seat();
         this._keyboard = seat.create_virtual_device(Clutter.InputDeviceType.KEYBOARD_DEVICE);
 
-        // Key names are shared by all extensions, and Ubuntu Dock owns 'shortcut'.
-        Main.wm.addKeybinding('toggle-clipboard-flyout', this._settings,
-            Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
-            Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP, () => this._toggle());
+        for (const [key, tab] of Object.entries(SHORTCUTS)) {
+            Main.wm.addKeybinding(key, this._settings,
+                Meta.KeyBindingFlags.IGNORE_AUTOREPEAT,
+                Shell.ActionMode.NORMAL | Shell.ActionMode.POPUP, () => this._toggle(tab));
+        }
 
         this._showHint();
     }
 
     disable() {
-        Main.wm.removeKeybinding('toggle-clipboard-flyout');
+        for (const key of Object.keys(SHORTCUTS))
+            Main.wm.removeKeybinding(key);
         this._popup?.destroy();
         this._popup = null;
-        this._settings.disconnect(this._shortcutId);
-        this._shortcutId = 0;
+        this._shortcutIds.forEach(id => this._settings.disconnect(id));
+        this._shortcutIds = null;
         if (this._pasteId)
             GLib.source_remove(this._pasteId);
         this._pasteId = 0;
@@ -59,27 +70,39 @@ export default class ClipboardHistoryExtension extends Extension {
     // There is no default shortcut, so say once where to set it.
     _showHint() {
         if (this._settings.get_boolean('hint-shown') ||
-            this._settings.get_strv('toggle-clipboard-flyout').length > 0)
+            this._chosenShortcuts().length > 0)
             return;
         this._settings.set_boolean('hint-shown', true);
         Main.notify(this.metadata.name, 'Choose a shortcut in the extension settings to open it.');
     }
 
-    _toggle() {
+    _chosenShortcuts() {
+        return Object.keys(SHORTCUTS).flatMap(key => this._settings.get_strv(key));
+    }
+
+    _toggle(tab) {
         if (this._popup) {
-            this._popup.close();
+            if (this._popup.tab === tab)
+                this._popup.close();
+            else
+                this._popup.showTab(tab);
             return;
         }
         // Another menu is open.
         if (Main.actionMode !== Shell.ActionMode.NORMAL)
             return;
-        this._popup = new Popup(this._history,
-            item => this._use(item),
-            () => (this._popup = null));
+        this._popup = new Popup(this._history, readSnippets(this._settings), tab, {
+            onChosen: item => this._use(item),
+            onClosed: () => (this._popup = null),
+            onEditSnippets: () => this.openPreferences(),
+        });
     }
 
     _use(item) {
-        this._history.copy(item);
+        if (item.name !== undefined)
+            this._history.copySnippet(item);
+        else
+            this._history.copy(item);
         if (!this._settings.get_boolean('paste-on-select'))
             return;
 
@@ -111,7 +134,7 @@ export default class ClipboardHistoryExtension extends Extension {
     // picks one of them, take it over and give it back on change or disable.
     _takeShortcut() {
         const shell = new Gio.Settings({schema_id: 'org.gnome.shell.keybindings'});
-        const ours = this._settings.get_strv('toggle-clipboard-flyout');
+        const ours = this._chosenShortcuts();
         const theirs = shell.get_strv('toggle-message-tray');
         const shared = theirs.filter(a => ours.includes(a));
         if (shared.length === 0)

@@ -97,7 +97,14 @@ export class History {
         this._changed(false);
     }
 
+    // A snippet is already saved, so it must not take a place in the history.
+    copySnippet(snippet) {
+        this._snippetText = snippet.text;
+        this._clipboard.set_text(St.ClipboardType.CLIPBOARD, snippet.text);
+    }
+
     copy(item) {
+        this._snippetText = null;
         if (item.text !== undefined)
             this._clipboard.set_text(St.ClipboardType.CLIPBOARD, item.text);
         else
@@ -125,6 +132,10 @@ export class History {
 
         if (isText) {
             this._clipboard.get_text(St.ClipboardType.CLIPBOARD, (_c, text) => {
+                if (text === this._snippetText)
+                    return;
+                if (serial === this._serial)
+                    this._snippetText = null;
                 if (!this._destroyed && text?.trim() && text.length <= MAX_TEXT &&
                     hash(text) !== this._secretHash)
                     this._addRead(serial, {key: `t:${text}`, text});
